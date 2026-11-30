@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>変顔わんこ</title>
+<title>白目わんこ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700&display=swap">
@@ -61,7 +61,7 @@ select { padding: 8px 12px; font-weight: 500; }
 </head>
 <body>
 <header>
-  <h1>変顔<span>わんこ</span></h1>
+  <h1>白目<span>わんこ</span></h1>
   <div class="count" id="count">0 匹目</div>
 </header>
 <main class="stage" id="stage">
@@ -87,10 +87,14 @@ select { padding: 8px 12px; font-weight: 500; }
 
 <script>
 // Openverse: Flickrなどの自由に使える写真を検索するAPI（キー不要）
-const QUERIES = ['funny dog face', 'derpy dog', 'dog derp', 'silly dog', 'goofy dog', 'dog tongue out', 'dog blep',
-  'dog making face', 'dog side eye', 'funny pug', 'pug derp', 'funny bulldog', 'dog yawn', 'dog sneeze', 'dog funny expression'];
-// 予備：もともと顔がおもしろい犬種（Dog CEO API）
-const BREEDS = ['pug', 'bulldog/french', 'bulldog/english', 'boxer', 'pekinese', 'shihtzu', 'affenpinscher', 'brabancon', 'chihuahua'];
+// 白目が見える写真：横目・ジト目（side eye / stink eye）と、上目遣い（puppy dog eyes）
+const SIDE_QUERIES = ['dog side eye', 'dog side-eye', 'dog stink eye', 'dog shifty eyes', 'dog side glance',
+  'dog sideways glance', 'dog eye roll', 'pug side eye', 'puppy side eye', 'dog whale eye', 'whale eye', 'dog evil eye', 'dog suspicious'];
+const UP_QUERIES = ['puppy dog eyes', 'dog puppy eyes', 'dog begging eyes', 'dog guilty look', 'dog pleading eyes', 'guilty dog'];
+const DOG = /\b(dog|dogs|doggy|doggie|puppy|puppies|pup|pug|pugs|bulldog|frenchie|chihuahua|boxer|terrier|corgi|shiba|doggo|pupper|hound|beagle|pittie|pitbull|lab|labrador|dachshund|husky|retriever|collie|spaniel|poodle|westie|shih tzu)\b/i;
+const SIDE = /side[- ]?eye|stink[- ]?eye|whale[- ]?eye|shifty|side(ways)?[- ]?glance|eye[- ]?roll|rolling (his |her |its |my )?eyes|evil eye|death stare|suspicious|skeptical|judg(ing|y|ement)|whites of (his|her|its|the) eyes|流し目|横目|白目/i;
+const UP = /puppy[- ]?dog eyes|puppy eyes|begging|pleading|guilty|上目/i;
+const BAD = /\b(people|person|woman|women|man|men|girl|boy|child|children|kid|crowd|parade|wedding|show|ring|prairie|wild|wolf|wolves|cat|cats|kitten|fish|lego|sculpture|statue|toy|cartoon|drawing|illustration|painting|engraving|meme|logo)\b|hot dog/i;
 
 const $ = id => document.getElementById(id);
 const queue = [], shown = [], seen = new Set();
@@ -99,40 +103,36 @@ let pos = -1, timer = null, paused = false, fails = 0;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 async function fromOpenverse() {
-  const q = pick(QUERIES), page = 1 + Math.floor(Math.random() * 3);
+  const up = Math.random() < 0.3;
+  const q = pick(up ? UP_QUERIES : SIDE_QUERIES), page = 1 + Math.floor(Math.random() * 3);
   const url = p => `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&page=${p}&mature=false`;
   let r = await fetch(url(page));
-  if (!r.ok && page > 1) r = await fetch(url(1));
-  if (!r.ok) throw new Error('openverse ' + r.status);
-  const j = await r.json();
-  const DOG = /\b(dog|dogs|puppy|pup|pug|bulldog|frenchie|chihuahua|boxer|terrier|corgi|shiba|doggo|pupper|hound|beagle)\b/i;
-  const PEOPLE = /\b(people|person|woman|women|man|men|girl|boy|child|children|kid|crowd|parade|wedding|portrait|selfie|festival|prairie|wolf|wolves|fish|roughy|lego|hotdog|sculpture|statue|toy|cartoon|drawing|illustration|painting|meme|logo)\b|hot dog|wild dog/i;
+  let j = r.ok ? await r.json() : null;
+  if ((!j || !(j.results || []).length) && page > 1) { r = await fetch(url(1)); j = r.ok ? await r.json() : null; }
+  if (!j) throw new Error('openverse ' + r.status);
   return (j.results || []).filter(x => {
     if (!x.url || seen.has(x.id)) return false;
-    const tags = (x.tags || []).map(t => t.name).join(' ');
-    const text = (x.title || '') + ' ' + tags;
-    return DOG.test(text) && !PEOPLE.test(text);
+    const text = (x.title || '') + ' ' + (x.tags || []).map(t => t.name).join(' ');
+    return DOG.test(text) && (SIDE.test(text) || UP.test(text)) && !BAD.test(x.title || '');
   }).map(x => ({
     id: x.id, src: x.url, title: x.title || '無題', who: x.creator || '不明',
     link: x.foreign_landing_url || x.url, license: (x.license || '').toUpperCase() + ' ' + (x.license_version || ''),
     licenseUrl: x.license_url || '', source: x.source || x.provider || ''
   }));
 }
-async function fromDogCeo() {
-  const b = pick(BREEDS);
-  const r = await fetch(`https://dog.ceo/api/breed/${b}/images/random/6`);
-  const j = await r.json();
-  return (j.message || []).filter(u => !seen.has(u)).map(u => ({ id: u, src: u, title: b.replace('/', ' '), who: 'Stanford Dogs Dataset', link: 'https://dog.ceo/dog-api/', license: '', licenseUrl: '', source: 'dog.ceo' }));
-}
 let inflight = null;
 function refill() {
   if (inflight) return inflight;
   inflight = (async () => {
     let items = [];
-    try { items = await fromOpenverse(); } catch (e) { items = []; }
-    if (items.length < 4) { try { items = items.concat(await fromDogCeo()); } catch (e) {} }
+    for (let tries = 0; tries < 4 && items.length < 3; tries++) {
+      try { items = items.concat(await fromOpenverse()); } catch (e) {}
+    }
+    // 見つからないときは、これまでに出した写真をもう一度まぜる
+    if (!items.length && shown.length) items = shown.slice().sort(() => Math.random() - .5).slice(0, 10);
     items.sort(() => Math.random() - .5);
-    for (const it of items) { if (!seen.has(it.id)) { seen.add(it.id); queue.push(it); } }
+    const ids = new Set();
+    for (const it of items) { if (!ids.has(it.id)) { ids.add(it.id); seen.add(it.id); queue.push(it); } }
   })().finally(() => { inflight = null; });
   return inflight;
 }
