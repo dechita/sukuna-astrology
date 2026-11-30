@@ -94,7 +94,7 @@ const BREEDS = ['pug', 'bulldog/french', 'bulldog/english', 'boxer', 'pekinese',
 
 const $ = id => document.getElementById(id);
 const queue = [], shown = [], seen = new Set();
-let pos = -1, timer = null, paused = false, loading = false, fails = 0;
+let pos = -1, timer = null, paused = false, fails = 0;
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -115,15 +115,17 @@ async function fromDogCeo() {
   const j = await r.json();
   return (j.message || []).filter(u => !seen.has(u)).map(u => ({ id: u, src: u, title: b.replace('/', ' '), who: 'Stanford Dogs Dataset', link: 'https://dog.ceo/dog-api/', license: '', licenseUrl: '', source: 'dog.ceo' }));
 }
-async function refill() {
-  if (loading) return; loading = true;
-  try {
+let inflight = null;
+function refill() {
+  if (inflight) return inflight;
+  inflight = (async () => {
     let items = [];
     try { items = await fromOpenverse(); } catch (e) { items = []; }
     if (items.length < 4) { try { items = items.concat(await fromDogCeo()); } catch (e) {} }
     items.sort(() => Math.random() - .5);
     for (const it of items) { if (!seen.has(it.id)) { seen.add(it.id); queue.push(it); } }
-  } finally { loading = false; }
+  })().finally(() => { inflight = null; });
+  return inflight;
 }
 function preload(it) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = it.src; }
 
