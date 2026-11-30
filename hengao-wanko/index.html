@@ -25,6 +25,7 @@
   :root { --bg: #1f1812; --ink: #f6e9d6; --muted: #b59c80; --stage: #2c231a; --accent: #ff8f4d; --accent-ink: #1f1812; --line: #4a3b2c; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
   background: var(--bg); color: var(--ink); font-family: var(--font-body); font-weight: 500;
@@ -86,9 +87,8 @@ select { padding: 8px 12px; font-weight: 500; }
 
 <script>
 // Openverse: Flickrなどの自由に使える写真を検索するAPI（キー不要）
-const QUERIES = ['funny dog face', 'derpy dog', 'silly dog', 'goofy dog', 'dog tongue out', 'dog blep',
-  'dog funny expression', 'dog making face', 'dog side eye', 'pug face', 'funny bulldog', 'dog derp',
-  'dog yawn', 'dog sneeze', 'dog weird face', 'dog teeth funny'];
+const QUERIES = ['funny dog face', 'derpy dog', 'dog derp', 'silly dog', 'goofy dog', 'dog tongue out', 'dog blep',
+  'dog making face', 'dog side eye', 'funny pug', 'pug derp', 'funny bulldog', 'dog yawn', 'dog sneeze', 'dog funny expression'];
 // 予備：もともと顔がおもしろい犬種（Dog CEO API）
 const BREEDS = ['pug', 'bulldog/french', 'bulldog/english', 'boxer', 'pekinese', 'shihtzu', 'affenpinscher', 'brabancon', 'chihuahua'];
 
@@ -99,11 +99,20 @@ let pos = -1, timer = null, paused = false, fails = 0;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 async function fromOpenverse() {
-  const q = pick(QUERIES), page = 1 + Math.floor(Math.random() * 5);
-  const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&page=${page}&mature=false`);
+  const q = pick(QUERIES), page = 1 + Math.floor(Math.random() * 3);
+  const url = p => `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&page=${p}&mature=false`;
+  let r = await fetch(url(page));
+  if (!r.ok && page > 1) r = await fetch(url(1));
   if (!r.ok) throw new Error('openverse ' + r.status);
   const j = await r.json();
-  return (j.results || []).filter(x => x.url && !seen.has(x.id)).map(x => ({
+  const DOG = /\b(dog|dogs|puppy|pup|pug|bulldog|frenchie|chihuahua|boxer|terrier|corgi|shiba|doggo|pupper|hound|beagle)\b/i;
+  const PEOPLE = /\b(people|person|woman|women|man|men|girl|boy|child|children|kid|crowd|parade|wedding|portrait|selfie|festival|prairie|wolf|wolves|fish|roughy|lego|hotdog|sculpture|statue|toy|cartoon|drawing|illustration|painting|meme|logo)\b|hot dog|wild dog/i;
+  return (j.results || []).filter(x => {
+    if (!x.url || seen.has(x.id)) return false;
+    const tags = (x.tags || []).map(t => t.name).join(' ');
+    const text = (x.title || '') + ' ' + tags;
+    return DOG.test(text) && !PEOPLE.test(text);
+  }).map(x => ({
     id: x.id, src: x.url, title: x.title || '無題', who: x.creator || '不明',
     link: x.foreign_landing_url || x.url, license: (x.license || '').toUpperCase() + ' ' + (x.license_version || ''),
     licenseUrl: x.license_url || '', source: x.source || x.provider || ''
